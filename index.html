@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10131b">
+<title>Кнопка пердежа</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,#29364b,#10131b 68%);color:#fff;font-family:system-ui,-apple-system,sans-serif;text-align:center}
+main{width:min(100%,440px)}h1{font-size:clamp(30px,8vw,44px);margin:0 0 14px}p{color:#bdc7d8;margin:0 0 34px}
+button{width:min(76vw,300px);height:min(76vw,300px);max-height:300px;border:8px solid #a8ffc0;border-radius:50%;background:linear-gradient(145deg,#39e878,#0a9e4b);color:#062b16;font-size:clamp(25px,7vw,36px);font-weight:1000;box-shadow:0 15px 0 #08783a,0 24px 45px #0008;touch-action:manipulation;cursor:pointer}
+button:active{transform:translateY(10px);box-shadow:0 5px 0 #08783a,0 12px 25px #0008}
+#status{height:32px;margin-top:38px;font-size:20px;font-weight:700;color:#d5ffe1}
+small{display:block;margin-top:26px;color:#8794a8}
+</style>
+</head>
+<body>
+<main>
+<h1>💨 Кнопка пердежа</h1>
+<p>Нажми на большую кнопку</p>
+<button id="fart" type="button">ПЕРДЕЖ!</button>
+<div id="status" aria-live="polite">Готово к запуску</div>
+<small>Работает прямо в браузере</small>
+</main>
+<script>
+let ctx;
+function noiseBurst(c, duration, gainValue, filterFreq){
+ const n=Math.floor(c.sampleRate*duration), b=c.createBuffer(1,n,c.sampleRate), d=b.getChannelData(0);
+ for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+ const s=c.createBufferSource();s.buffer=b;
+ const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=filterFreq;
+ const g=c.createGain();g.gain.setValueAtTime(gainValue,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+duration);
+ s.connect(f);f.connect(g);g.connect(c.destination);s.start();s.stop(c.currentTime+duration);
+}
+document.getElementById('fart').addEventListener('click',async()=>{
+ const status=document.getElementById('status');
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){status.textContent='Браузер не поддерживает звук';return}
+  if(!ctx)ctx=new AC();
+  if(ctx.state==='suspended')await ctx.resume();
+  const now=ctx.currentTime;
+  const osc=ctx.createOscillator(), gain=ctx.createGain(), filter=ctx.createBiquadFilter();
+  osc.type='sawtooth';osc.frequency.setValueAtTime(105,now);osc.frequency.exponentialRampToValueAtTime(38,now+.62);
+  filter.type='lowpass';filter.frequency.value=230;
+  gain.gain.setValueAtTime(.001,now);gain.gain.linearRampToValueAtTime(.42,now+.035);gain.gain.exponentialRampToValueAtTime(.001,now+.68);
+  osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.7);
+  noiseBurst(ctx,.28,.22,420);setTimeout(()=>noiseBurst(ctx,.2,.17,320),180);
+  status.textContent='💨 ПРРРРРРРР!';
+ }catch(e){status.textContent='Нажми ещё раз для включения звука'}
+});
+</script>
+</body>
+</html>

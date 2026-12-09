@@ -223,7 +223,7 @@ function makeRagdoll(t){
   angular[name]={vx:(Math.random()-.5)*2.8,vy:(Math.random()-.5)*1.8,vz:(Math.random()-.5)*2.8};
  }
  if(t.fallPivot){t.fallPivot.rotation.set(0,0,0);t.fallPivot.position.y=.85;}
- return {age:0,side:Math.random()<.5?-1:1,angular};
+ return {age:0,direction:Math.random()<.5?-1:1,angular};
 }
 function fire(){if(cooldown>0)return;cooldown=.2;const dir=new THREE.Vector3();camera.getWorldDirection(dir);const start=new THREE.Vector3();gun.getWorldPosition(start);start.addScaledVector(dir,.25);const orb=new THREE.Mesh(projectileGeo,projectileMat);orb.position.copy(start);scene.add(orb);projectiles.push({mesh:orb,dir:dir.clone(),life:1.4});const flash=new THREE.PointLight(0xff8c25,2,2);flash.position.copy(start);scene.add(flash);setTimeout(()=>scene.remove(flash),55);}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
@@ -246,9 +246,9 @@ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);
   const pivot=t.fallPivot;
   if(pivot){
    const progress=Math.min(1,r.age/.72);
-   const target=r.side*1.48;
-   pivot.rotation.z=target*(progress*progress*(3-2*progress));
-   pivot.rotation.x=Math.sin(r.age*7)*.035*Math.exp(-3*r.age);
+   const target=r.direction*1.42;
+   pivot.rotation.x=target*(progress*progress*(3-2*progress));
+   pivot.rotation.z=Math.sin(r.age*7)*.025*Math.exp(-3*r.age);
    pivot.position.y=.85-.57*(progress*progress*(3-2*progress));
   }
   const damping=Math.exp(-2.1*dt);

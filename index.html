@@ -181,8 +181,10 @@ async function loadNpcs(){
    let x=((i*13)%8-4)*22+(i%2?5:-5),z=((i*19)%8-4)*22+(i%3?5:-5);
    if(Math.abs(x)<11&&Math.abs(z)<11)z+=15;
    const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
-   const rig=buildNpcRig(geometry,npcMat[i%4]);g.add(rig.mesh);
-   targets.push({group:g,phase:i,baseX:x,baseZ:z,bones:rig.bones,rigMesh:rig.mesh});
+   const rig=buildNpcRig(geometry,npcMat[i%4]);
+   const fallPivot=new THREE.Group();fallPivot.position.y=.85;g.add(fallPivot);
+   rig.mesh.position.y=-.85;fallPivot.add(rig.mesh);
+   targets.push({group:g,fallPivot,phase:i,baseX:x,baseZ:z,bones:rig.bones,rigMesh:rig.mesh});
   }
  }catch(error){console.warn('NPC model fallback:',error);fallbackNpcs();}
 }
@@ -218,12 +220,10 @@ function makeRagdoll(t){
  const angular={};
  for(const name of joints){
   const bone=b&&b[name];if(!bone)continue;
-  angular[name]={vx:(Math.random()-.5)*3.8,vy:(Math.random()-.5)*2.4,vz:(Math.random()-.5)*3.8};
+  angular[name]={vx:(Math.random()-.5)*2.8,vy:(Math.random()-.5)*1.8,vz:(Math.random()-.5)*2.8};
  }
- // Move the model's pivot to its center so the whole body can topple instead of rotating at its feet.
- if(t.rigMesh){t.rigMesh.position.y=-.84;t.group.position.y=.84;}
- const side=Math.random()<.5?-1:1;
- return {age:0,fallSide:side,rootVX:(Math.random()-.5)*2.2,rootVZ:side*(3.6+Math.random()*1.5),angular};
+ if(t.fallPivot){t.fallPivot.rotation.set(0,0,0);t.fallPivot.position.y=.85;}
+ return {age:0,side:Math.random()<.5?-1:1,angular};
 }
 function fire(){if(cooldown>0)return;cooldown=.2;const dir=new THREE.Vector3();camera.getWorldDirection(dir);const start=new THREE.Vector3();gun.getWorldPosition(start);start.addScaledVector(dir,.25);const orb=new THREE.Mesh(projectileGeo,projectileMat);orb.position.copy(start);scene.add(orb);projectiles.push({mesh:orb,dir:dir.clone(),life:1.4});const flash=new THREE.PointLight(0xff8c25,2,2);flash.position.copy(start);scene.add(flash);setTimeout(()=>scene.remove(flash),55);}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
@@ -241,24 +241,22 @@ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);
   b.shoulderL.rotation.x=-walk*.7;b.shoulderR.rotation.x=walk*.7;
   b.kneeL.rotation.x=Math.max(0,-walk)*.55;b.kneeR.rotation.x=Math.max(0,walk)*.55;
  }else{
-  // The whole mannequin topples onto its side; the walking cycle never runs again.
+  // Rotate around the mannequin's center, then settle its torso just above the floor.
   const r=t.ragdoll;r.age+=dt;
-  const damping=Math.exp(-2.35*dt);
-  r.rootVX+=(-Math.sin(t.group.rotation.x)*2.2)*dt;
-  r.rootVZ+=(-Math.sin(t.group.rotation.z)*2.8)*dt;
-  t.group.rotation.x+=r.rootVX*dt;
-  t.group.rotation.z+=r.rootVZ*dt;
-  r.rootVX*=damping;r.rootVZ*=damping;
-  // Lower the body's center as it falls, then keep it close to the ground.
-  const fallProgress=Math.min(1,r.age/0.48);
-  const groundY=t.rigMesh?.position.y===-0.84?.34:.02;
-  const centerY=t.rigMesh?.position.y===-0.84?.84:.02;
-  t.group.position.y=centerY+(groundY-centerY)*fallProgress;
+  const pivot=t.fallPivot;
+  if(pivot){
+   const progress=Math.min(1,r.age/.72);
+   const target=r.side*1.48;
+   pivot.rotation.z=target*(progress*progress*(3-2*progress));
+   pivot.rotation.x=Math.sin(r.age*7)*.035*Math.exp(-3*r.age);
+   pivot.position.y=.85-.57*(progress*progress*(3-2*progress));
+  }
+  const damping=Math.exp(-2.1*dt);
   for(const [name,v] of Object.entries(r.angular)){
    const joint=b[name];if(!joint)continue;
-   v.vx+=-Math.sin(joint.rotation.x)*5.8*dt;
-   v.vz+=-Math.sin(joint.rotation.z)*5.2*dt;
-   v.vy+=-Math.sin(joint.rotation.y)*3.6*dt;
+   v.vx+=-Math.sin(joint.rotation.x)*5.4*dt;
+   v.vz+=-Math.sin(joint.rotation.z)*5.0*dt;
+   v.vy+=-Math.sin(joint.rotation.y)*3.4*dt;
    joint.rotation.x+=v.vx*dt;joint.rotation.y+=v.vy*dt;joint.rotation.z+=v.vz*dt;
    v.vx*=damping;v.vy*=damping;v.vz*=damping;
   }

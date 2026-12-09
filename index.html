@@ -38,8 +38,7 @@ const npcMat=[mat(0x4f9cbd),mat(0xd2a54f),mat(0x68a17b),mat(0xa66f69)];
 const targets=[];
 function fallbackNpcs(){
  for(let i=0;i<16;i++){
-  let x=((i*13)%8-4)*22+(i%2?5:-5),z=((i*19)%8-4)*22+(i%3?5:-5);
-  if(Math.abs(x)<11&&Math.abs(z)<11)z+=15;
+  let x=((i%4)-1.5)*2.2,z=-8-Math.floor(i/4)*2.2;
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.7,4,7),npcMat[i%4]);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat(0xe7b995));head.position.y=1.65;g.add(head);
@@ -83,14 +82,14 @@ async function loadNpcs(){
 }
 loadNpcs();
 const player={yaw:0,pitch:0};camera.position.set(0,1.7,7);scene.add(camera);
-const gun=new THREE.Group();camera.add(gun);gun.position.set(.18,-.22,-.48);gun.rotation.y=Math.PI;
+const gun=new THREE.Group();camera.add(gun);gun.position.set(.32,-.18,-.78);gun.rotation.y=Math.PI;
 async function loadMagnum(){
  try{
   const response=await fetch('./magnum357.bin.gz');if(!response.ok)throw new Error('Magnum357 download failed');
   const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const view=new DataView(raw),vertexCount=view.getUint32(0,true),indexCount=view.getUint32(4,true);
   const min=[view.getFloat32(8,true),view.getFloat32(12,true),view.getFloat32(16,true)],max=[view.getFloat32(20,true),view.getFloat32(24,true),view.getFloat32(28,true)];
-  const positions=new Float32Array(vertexCount*3);let offset=32;const scale=.009;
+  const positions=new Float32Array(vertexCount*3);let offset=32;const scale=.055;
   for(let i=0;i<vertexCount;i++){
    const x=min[0]+view.getUint16(offset,true)/65535*(max[0]-min[0]);offset+=2;
    const y=min[1]+view.getUint16(offset,true)/65535*(max[1]-min[1]);offset+=2;

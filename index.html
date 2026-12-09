@@ -88,31 +88,25 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space
 let lookPointer=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){renderer.domElement.requestPointerLock?.()}else{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null});addEventListener('pointermove',e=>{if(document.pointerLockElement===renderer.domElement){player.yaw-=e.movementX*.0025;player.pitch-=e.movementY*.002;player.pitch=Math.max(-1.1,Math.min(1.1,player.pitch));}else if(e.pointerId===lookPointer){let dx=e.clientX-lastX,dy=e.clientY-lastY;player.yaw-=dx*.006;player.pitch-=dy*.004;player.pitch=Math.max(-1.05,Math.min(1.05,player.pitch));lastX=e.clientX;lastY=e.clientY;}});
 const projectiles=[];let cooldown=0,score=0;const projectileGeo=new THREE.SphereGeometry(.055,10,8),projectileMat=new THREE.MeshBasicMaterial({color:0xff982e});const ray=new THREE.Raycaster();
 function makeRagdoll(t){
- const root=new THREE.Group();root.position.copy(t.group.position);root.position.y+=.84;scene.add(root);
- const skin=mat(0xd9ad8d),cloth=npcMat[t.phase%4],jointMat=mat(0x30343a);
- const capsule=(r,len,m)=>new THREE.Mesh(new THREE.CapsuleGeometry(r,len,3,7),m);
- const torso=new THREE.Group();torso.position.y=.02;root.add(torso);
- const chest=capsule(.23,.43,cloth);chest.position.y=.08;chest.castShadow=true;torso.add(chest);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.18,9,7),skin);head.position.y=.72;head.castShadow=true;torso.add(head);
- const limbs=[];
- function limb(parent,x,y,upperLen,lowerLen,r,m){
-  const pivot=new THREE.Group();pivot.position.set(x,y,0);parent.add(pivot);
-  const upper=capsule(r,upperLen,m);upper.position.y=-upperLen/2;upper.castShadow=true;pivot.add(upper);
-  const knee=new THREE.Group();knee.position.y=-upperLen; pivot.add(knee);
-  const lower=capsule(r*.88,lowerLen,m);lower.position.y=-lowerLen/2;lower.castShadow=true;knee.add(lower);
-  limbs.push({pivot,knee,phase:Math.random()*5,side:x<0?-1:1});
+ // Keep the exact NPC mesh: move its existing model into a pivot, never replace it.
+ const pivot=new THREE.Group();
+ pivot.position.set(t.group.position.x,.85,t.group.position.z);
+ scene.add(pivot);
+ const parts=[...t.group.children];
+ for(const part of parts){
+  t.group.remove(part);
+  part.position.y-=.85;
+  pivot.add(part);
  }
- limb(torso,-.28,.43,.28,.27,.085,cloth);limb(torso,.28,.43,.28,.27,.085,cloth);
- limb(torso,-.13,-.32,.34,.34,.115,cloth);limb(torso,.13,-.32,.34,.34,.115,cloth);
  t.group.visible=false;
- return {root,torso,limbs,vy:1.2,spinX:(Math.random()-.5)*5,spinZ:(Math.random()-.5)*5,age:0};
+ return {root:pivot,vy:1.35,spinX:(Math.random()-.5)*3.4,spinZ:(Math.random()-.5)*3.4,age:0};
 }
 function fire(){if(cooldown>0)return;cooldown=.2;const dir=new THREE.Vector3();camera.getWorldDirection(dir);const start=new THREE.Vector3();gun.getWorldPosition(start);start.addScaledVector(dir,.25);const orb=new THREE.Mesh(projectileGeo,projectileMat);orb.position.copy(start);scene.add(orb);projectiles.push({mesh:orb,dir:dir.clone(),life:1.4});const flash=new THREE.PointLight(0xff8c25,2,2);flash.position.copy(start);scene.add(flash);setTimeout(()=>scene.remove(flash),55);}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
 function blocked(x,z){for(const o of scene.children){if(o.userData.building){}}// city building collision approximate grid
  for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(Math.abs(bx)<1&&Math.abs(bz)<1)continue;let cx=bx*22,cz=bz*22;if(Math.abs(cx)<9||Math.abs(cz)<9)continue;if(Math.abs(x-cx)<4.8&&Math.abs(z-cz)<4.8)return true;}return false;}
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);cooldown=Math.max(0,cooldown-dt);let forward=(keys.w||keys.arrowup||keys.forward?1:0)-(keys.s||keys.arrowdown||keys.back?1:0),side=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);let speed=7.2;let dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed*dt;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
- for(const t of targets){if(!t.ragdoll){t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.035;}else{const r=t.ragdoll;r.age+=dt;r.vy-=9.8*dt;r.root.position.y+=r.vy*dt;r.root.rotation.x+=r.spinX*dt;r.root.rotation.z+=r.spinZ*dt;r.spinX*=Math.pow(.985,dt*60);r.spinZ*=Math.pow(.985,dt*60);if(r.root.position.y<.57){r.root.position.y=.57;r.vy=Math.max(0,-r.vy*.16);r.spinX*=.78;r.spinZ*=.78;}for(const l of r.limbs){l.pivot.rotation.z+=Math.sin(clock.elapsedTime*5+l.phase)*dt*.8;l.pivot.rotation.x+=l.side*dt*.45;l.knee.rotation.z+=Math.sin(clock.elapsedTime*6+l.phase)*dt*.7;}}}
+ for(const t of targets){if(!t.ragdoll){t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.035;}else{const r=t.ragdoll;r.age+=dt;r.vy-=9.8*dt;r.root.position.y+=r.vy*dt;r.root.rotation.x+=r.spinX*dt;r.root.rotation.z+=r.spinZ*dt;r.spinX*=Math.pow(.982,dt*60);r.spinZ*=Math.pow(.982,dt*60);if(r.root.position.y<.22){r.root.position.y=.22;r.vy=Math.max(0,-r.vy*.12);r.spinX*=.68;r.spinZ*=.68;}}}
  for(let i=projectiles.length-1;i>=0;i--){let q=projectiles[i];let step=19*dt;q.mesh.position.addScaledVector(q.dir,step);q.life-=dt;let remove=q.life<=0||q.mesh.position.y<.05;for(const t of targets){if(t.group.visible&&q.mesh.position.distanceTo(t.group.position.clone().add(new THREE.Vector3(0,1.1,0)))<.68){t.ragdoll=makeRagdoll(t);score++;document.getElementById('score').textContent='ПОПАДАНИЯ: '+score;remove=true;break;}}if(remove){scene.remove(q.mesh);projectiles.splice(i,1);}}
  renderer.render(scene,camera);}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

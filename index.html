@@ -50,11 +50,13 @@ function addNpcJoints(group, material){
 }
 function fallbackNpcs(){
  for(let i=0;i<16;i++){
-  let x=((i*13)%8-4)*22+(i%2?5:-5),z=((i*19)%8-4)*22+(i%3?5:-5);\n  if(Math.abs(x)<11&&Math.abs(z)<11)z+=15;
+  let x=((i*13)%8-4)*22+(i%2?5:-5),z=((i*19)%8-4)*22+(i%3?5:-5);
+  if(Math.abs(x)<11&&Math.abs(z)<11)z+=15;
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.7,4,7),npcMat[i%4]);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat(0xe7b995));head.position.y=1.65;g.add(head);
-  addNpcJoints(g,npcMat[i%4]);\n  addNpcJoints(g,npcMat[i%4]);\n   targets.push({group:g,phase:i,baseX:x,baseZ:z});
+  addNpcJoints(g,npcMat[i%4]);
+   targets.push({group:g,phase:i,baseX:x,baseZ:z});
  }
 }
 async function loadNpcs(){
@@ -88,6 +90,7 @@ async function loadNpcs(){
    if(Math.abs(x)<11&&Math.abs(z)<11)z+=15;
    const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
    const person=new THREE.Mesh(geometry,npcMat[i%4]);person.castShadow=true;person.receiveShadow=true;g.add(person);
+   addNpcJoints(g,npcMat[i%4]);
    targets.push({group:g,phase:i,baseX:x,baseZ:z});
   }
  }catch(error){console.warn('NPC model fallback:',error);fallbackNpcs();}

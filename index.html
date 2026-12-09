@@ -20,49 +20,48 @@ small{display:block;margin-top:26px;color:#8794a8}
 <p>Нажми на большую кнопку</p>
 <button id="fart" type="button">ПЕРДЕЖ!</button>
 <div id="status" aria-live="polite">Готово к запуску</div>
-<small>Если звука не слышно — прибавь громкость телефона</small>
+<small>Включи звук телефона для воспроизведения</small>
 </main>
 <script>
-let ctx;
-function burst(c, start, duration, volume, low, high, type='bandpass'){
- const count=Math.floor(c.sampleRate*duration);
- const buffer=c.createBuffer(1,count,c.sampleRate);
- const data=buffer.getChannelData(0);
- for(let i=0;i<count;i++){
-  const t=i/count;
-  const envelope=Math.min(1,t*18)*Math.pow(1-t,.55);
-  data[i]=(Math.random()*2-1)*envelope;
- }
- const src=c.createBufferSource();src.buffer=buffer;
- const filter=c.createBiquadFilter();filter.type=type;filter.frequency.setValueAtTime(low,start);filter.frequency.linearRampToValueAtTime(high,start+duration);
- const gain=c.createGain();gain.gain.setValueAtTime(volume,start);gain.gain.setValueAtTime(volume*.8,start+duration*.25);gain.gain.exponentialRampToValueAtTime(.001,start+duration);
- src.connect(filter);filter.connect(gain);gain.connect(c.destination);src.start(start);src.stop(start+duration);
+let audio;
+function playFart(){
+ const C=window.AudioContext||window.webkitAudioContext;
+ if(!C) throw new Error('Audio unavailable');
+ if(!audio) audio=new C();
+ return audio.resume().then(()=>{
+  const c=audio, start=c.currentTime+.015, duration=1.05;
+  const length=Math.floor(c.sampleRate*duration);
+  const buffer=c.createBuffer(1,length,c.sampleRate);
+  const data=buffer.getChannelData(0);
+  for(let i=0;i<length;i++){
+   const t=i/c.sampleRate;
+   const flutter=.52+.48*Math.sin(2*Math.PI*(8-3*t)*t)**2;
+   const envelope=Math.min(1,t*30)*Math.pow(Math.max(0,1-t/duration),.65);
+   const bursts=1+.32*Math.sin(2*Math.PI*3.1*t);
+   data[i]=(Math.random()*2-1)*flutter*envelope*bursts;
+  }
+  const source=c.createBufferSource();source.buffer=buffer;
+  const low=c.createBiquadFilter();low.type='lowpass';low.frequency.setValueAtTime(1250,start);low.frequency.exponentialRampToValueAtTime(480,start+duration);
+  const formant=c.createBiquadFilter();formant.type='peaking';formant.frequency.setValueAtTime(720,start);formant.Q.value=.8;formant.gain.value=10;
+  const high=c.createBiquadFilter();high.type='highpass';high.frequency.value=170;
+  const volume=c.createGain();volume.gain.setValueAtTime(.0001,start);volume.gain.linearRampToValueAtTime(.95,start+.035);volume.gain.setValueAtTime(.8,start+.22);volume.gain.linearRampToValueAtTime(.72,start+.62);volume.gain.exponentialRampToValueAtTime(.0001,start+duration);
+  source.connect(high);high.connect(low);low.connect(formant);formant.connect(volume);volume.connect(c.destination);
+  source.start(start);source.stop(start+duration);
+  // Two short, higher rasp bursts make it sound less like a low vibration.
+  for(const [delay,vol] of [[.18,.55],[.57,.42]]){
+   const count=Math.floor(c.sampleRate*.19), b=c.createBuffer(1,count,c.sampleRate), d=b.getChannelData(0);
+   for(let i=0;i<count;i++){const x=i/count;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*x);}
+   const s=c.createBufferSource();s.buffer=b;
+   const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=1050;f.Q.value=.65;
+   const g=c.createGain();g.gain.setValueAtTime(vol,start+delay);g.gain.exponentialRampToValueAtTime(.001,start+delay+.19);
+   s.connect(f);f.connect(g);g.connect(c.destination);s.start(start+delay);s.stop(start+delay+.19);
+  }
+ });
 }
 document.getElementById('fart').addEventListener('click',async()=>{
  const status=document.getElementById('status');
- try{
-  const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC){status.textContent='Этот браузер не поддерживает звук';return}
-  if(!ctx)ctx=new AC();
-  if(ctx.state==='suspended')await ctx.resume();
-  const now=ctx.currentTime;
-  const master=ctx.createGain();master.gain.value=1.0;master.connect(ctx.destination);
-  const osc=ctx.createOscillator(), tone=ctx.createGain(), filter=ctx.createBiquadFilter();
-  osc.type='sawtooth';
-  osc.frequency.setValueAtTime(145,now);
-  osc.frequency.exponentialRampToValueAtTime(62,now+.58);
-  filter.type='lowpass';filter.frequency.value=1100;
-  tone.gain.setValueAtTime(.001,now);
-  tone.gain.linearRampToValueAtTime(.7,now+.025);
-  tone.gain.exponentialRampToValueAtTime(.001,now+.64);
-  osc.connect(filter);filter.connect(tone);tone.connect(master);osc.start(now);osc.stop(now+.66);
-  burst(ctx,now,.48,.85,650,1450);
-  burst(ctx,now+.12,.24,.55,1100,2200);
-  burst(ctx,now+.43,.22,.7,500,1200);
-  status.textContent='💨 ПРРРРРРРР!';
- }catch(e){
-  status.textContent='Проверь громкость и нажми ещё раз';
- }
+ try{await playFart();status.textContent='💨 ПРРРРРРРР!';}
+ catch(e){status.textContent='Звук не запустился — проверь громкость';}
 });
 </script>
 </body>

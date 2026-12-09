@@ -82,7 +82,9 @@ function fallbackNpcs(){
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.7,4,7),npcMat[i%4]);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat(0xe7b995));head.position.y=1.65;g.add(head);
   
-   targets.push({group:g,phase:i,baseX:x,baseZ:z});
+   const dummy=()=>({rotation:{x:0,y:0,z:0}});
+   const bones={hipL:dummy(),hipR:dummy(),shoulderL:dummy(),shoulderR:dummy(),kneeL:dummy(),kneeR:dummy(),elbowL:dummy(),elbowR:dummy(),neck:dummy()};
+   targets.push({group:g,phase:i,baseX:x,baseZ:z,bones});
  }
 }
 async function loadNpcs(){
@@ -156,7 +158,7 @@ function blocked(x,z){for(const o of scene.children){if(o.userData.building){}}/
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);cooldown=Math.max(0,cooldown-dt);let forward=(keys.w||keys.arrowup||keys.forward?1:0)-(keys.s||keys.arrowdown||keys.back?1:0),side=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);let speed=7.2;let dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed*dt;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
  for(const t of targets){
  const b=t.bones;
- if(!b){t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.02;continue;}
+ if(!b||!b.hipL||!b.hipR||!b.shoulderL||!b.shoulderR||!b.kneeL||!b.kneeR||!b.elbowL||!b.elbowR||!b.neck){t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.02;continue;}
  if(!t.ragdoll){
   t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.02;
   const walk=Math.sin(clock.elapsedTime*3+t.phase)*.32;

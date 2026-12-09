@@ -2,67 +2,115 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#10131b">
-<title>Кнопка пердежа</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111820">
+<title>ГОРОД — свободная езда</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,#29364b,#10131b 68%);color:#fff;font-family:system-ui,-apple-system,sans-serif;text-align:center}
-main{width:min(100%,440px)}h1{font-size:clamp(30px,8vw,44px);margin:0 0 14px}p{color:#bdc7d8;margin:0 0 34px}
-button{width:min(76vw,300px);height:min(76vw,300px);max-height:300px;border:8px solid #a8ffc0;border-radius:50%;background:linear-gradient(145deg,#39e878,#0a9e4b);color:#062b16;font-size:clamp(25px,7vw,36px);font-weight:1000;box-shadow:0 15px 0 #08783a,0 24px 45px #0008;touch-action:manipulation;cursor:pointer}
-button:active{transform:translateY(10px);box-shadow:0 5px 0 #08783a,0 12px 25px #0008}
-#status{min-height:32px;margin-top:38px;font-size:20px;font-weight:700;color:#d5ffe1}
-small{display:block;margin-top:26px;color:#8794a8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;color:#fff;font-family:system-ui,-apple-system,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%;background:#47734b}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}
+#brand{position:absolute;top:env(safe-area-inset-top,10px);left:12px;font-weight:1000;font-size:19px;letter-spacing:1px}
+#mission{position:absolute;top:48px;left:12px;background:#101820dd;border:1px solid #ffffff30;border-radius:12px;padding:9px 12px;font-size:13px;max-width:75vw}
+#stats{position:absolute;right:12px;top:env(safe-area-inset-top,10px);text-align:right;background:#101820dd;padding:8px 11px;border-radius:12px;font-weight:800;font-variant-numeric:tabular-nums}
+#help{position:absolute;left:12px;bottom:165px;color:#e4efdf;font-size:11px;opacity:.85}
+.controls{position:fixed;bottom:calc(15px + env(safe-area-inset-bottom));display:flex;gap:12px;pointer-events:auto}
+#steer{left:14px}#pedals{right:14px;align-items:flex-end}
+.ctrl{width:68px;height:68px;border-radius:22px;border:2px solid #ffffff70;background:#101820bb;color:white;font-size:28px;font-weight:900;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:none;box-shadow:0 5px 0 #0005}
+.ctrl:active,.ctrl.down{background:#e7b84b;color:#17202a;transform:translateY(3px);box-shadow:0 2px 0 #0005}
+#gas{height:82px;width:76px;background:#167b48dd}#brake{height:64px;width:66px;background:#9a3030dd}
+#toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:#101820ed;border:1px solid #ffffff55;border-radius:16px;padding:14px 18px;text-align:center;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none}
+@media(min-width:800px){.ctrl{width:76px;height:76px}#help{bottom:125px}}
 </style>
 </head>
 <body>
-<main>
-<h1>💨 Кнопка пердежа</h1>
-<p>Нажми на большую кнопку</p>
-<button id="fart" type="button">ПЕРДЕЖ!</button>
-<div id="status" aria-live="polite">Готово к запуску</div>
-<small>Включи звук телефона для воспроизведения</small>
-</main>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="brand">ГОРОД <span style="color:#f4c34e">/ DRIVE</span></div>
+ <div id="mission">ЗАДАНИЕ: доберись до золотой метки</div>
+ <div id="stats"><div id="speed">0 км/ч</div><div id="cash" style="color:#f4c34e">₽ 0</div></div>
+ <div id="help">На компьютере: WASD / стрелки<br>На телефоне: кнопки снизу</div>
+</div>
+<div class="controls" id="steer">
+ <button class="ctrl" data-key="left" aria-label="Налево">◀</button>
+ <button class="ctrl" data-key="right" aria-label="Направо">▶</button>
+</div>
+<div class="controls" id="pedals">
+ <button class="ctrl" id="brake" data-key="brake">▼</button>
+ <button class="ctrl" id="gas" data-key="gas">▲</button>
+</div>
+<div id="toast">МЕТКА ДОСТИГНУТА!</div>
 <script>
-let audio;
-function playFart(){
- const C=window.AudioContext||window.webkitAudioContext;
- if(!C) throw new Error('Audio unavailable');
- if(!audio) audio=new C();
- return audio.resume().then(()=>{
-  const c=audio, start=c.currentTime+.015, duration=1.05;
-  const length=Math.floor(c.sampleRate*duration);
-  const buffer=c.createBuffer(1,length,c.sampleRate);
-  const data=buffer.getChannelData(0);
-  for(let i=0;i<length;i++){
-   const t=i/c.sampleRate;
-   const flutter=.52+.48*Math.sin(2*Math.PI*(8-3*t)*t)**2;
-   const envelope=Math.min(1,t*30)*Math.pow(Math.max(0,1-t/duration),.65);
-   const bursts=1+.32*Math.sin(2*Math.PI*3.1*t);
-   data[i]=(Math.random()*2-1)*flutter*envelope*bursts;
-  }
-  const source=c.createBufferSource();source.buffer=buffer;
-  const low=c.createBiquadFilter();low.type='lowpass';low.frequency.setValueAtTime(1250,start);low.frequency.exponentialRampToValueAtTime(480,start+duration);
-  const formant=c.createBiquadFilter();formant.type='peaking';formant.frequency.setValueAtTime(720,start);formant.Q.value=.8;formant.gain.value=10;
-  const high=c.createBiquadFilter();high.type='highpass';high.frequency.value=170;
-  const volume=c.createGain();volume.gain.setValueAtTime(.0001,start);volume.gain.linearRampToValueAtTime(.95,start+.035);volume.gain.setValueAtTime(.8,start+.22);volume.gain.linearRampToValueAtTime(.72,start+.62);volume.gain.exponentialRampToValueAtTime(.0001,start+duration);
-  source.connect(high);high.connect(low);low.connect(formant);formant.connect(volume);volume.connect(c.destination);
-  source.start(start);source.stop(start+duration);
-  // Two short, higher rasp bursts make it sound less like a low vibration.
-  for(const [delay,vol] of [[.18,.55],[.57,.42]]){
-   const count=Math.floor(c.sampleRate*.19), b=c.createBuffer(1,count,c.sampleRate), d=b.getChannelData(0);
-   for(let i=0;i<count;i++){const x=i/count;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*x);}
-   const s=c.createBufferSource();s.buffer=b;
-   const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=1050;f.Q.value=.65;
-   const g=c.createGain();g.gain.setValueAtTime(vol,start+delay);g.gain.exponentialRampToValueAtTime(.001,start+delay+.19);
-   s.connect(f);f.connect(g);g.connect(c.destination);s.start(start+delay);s.stop(start+delay+.19);
-  }
- });
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const world={w:2400,h:1800}, roadW=150, block=450;
+const buildings=[];
+for(let y=0;y<world.h;y+=block)for(let x=0;x<world.w;x+=block){
+ const bx=x+roadW/2+24,by=y+roadW/2+24,bw=block-roadW-48,bh=block-roadW-48;
+ buildings.push({x:bx,y:by,w:bw*.48,h:bh*.82,c:['#9d8f7a','#7c8790','#b7a58b','#777c70','#9b7770'][(x/450+y/450)%5|0]});
+ buildings.push({x:bx+bw*.55,y:by+bh*.18,w:bw*.42,h:bh*.62,c:'#788b83'});
 }
-document.getElementById('fart').addEventListener('click',async()=>{
- const status=document.getElementById('status');
- try{await playFart();status.textContent='💨 ПРРРРРРРР!';}
- catch(e){status.textContent='Звук не запустился — проверь громкость';}
+const keys={left:false,right:false,gas:false,brake:false};
+document.querySelectorAll('[data-key]').forEach(el=>{
+ const k=el.dataset.key;
+ const on=e=>{e.preventDefault();keys[k]=true;el.classList.add('down');};
+ const off=e=>{e.preventDefault();keys[k]=false;el.classList.remove('down');};
+ el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,off));
 });
+const car={x:330,y:310,a:.2,v:0};
+let cash=0,goal={x:1050,y:310},toastTimer=0;
+function nextGoal(){
+ const spots=[[1050,310],[1510,760],[760,1210],[1960,1210],[330,760],[1960,310],[1510,1660]];
+ const p=spots[(Math.random()*spots.length)|0];goal={x:p[0],y:p[1]};
+}
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=true;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=true;if(e.key==='ArrowUp'||e.key.toLowerCase()==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key.toLowerCase()==='s')keys.brake=true;});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=false;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=false;if(e.key==='ArrowUp'||e.key.toLowerCase()==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key.toLowerCase()==='s')keys.brake=false;});
+function roadAt(x,y){const mx=((x%block)+block)%block,my=((y%block)+block)%block;return mx<roadW||mx>block-roadW||my<roadW||my>block-roadW;}
+function hitsBuilding(x,y){return buildings.some(b=>x>b.x-18&&x<b.x+b.w+18&&y>b.y-18&&y<b.y+b.h+18);}
+function update(dt){
+ if(keys.gas)car.v+=250*dt; if(keys.brake)car.v-=370*dt;
+ car.v*=Math.pow(.985,dt*60);car.v=Math.max(-100,Math.min(330,car.v));
+ const steer=(keys.right?1:0)-(keys.left?1:0);
+ if(Math.abs(car.v)>5)car.a+=steer*2.35*dt*Math.sign(car.v)*Math.min(1,Math.abs(car.v)/90);
+ const nx=car.x+Math.cos(car.a)*car.v*dt,ny=car.y+Math.sin(car.a)*car.v*dt;
+ if(nx>20&&ny>20&&nx<world.w-20&&ny<world.h-20&&!hitsBuilding(nx,ny)){car.x=nx;car.y=ny;}else{car.v*=-.25;}
+ if(Math.hypot(car.x-goal.x,car.y-goal.y)<62){cash+=250;nextGoal();const t=document.getElementById('toast');t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,1100);}
+ document.getElementById('speed').textContent=Math.round(Math.abs(car.v)*.48)+' км/ч';
+ document.getElementById('cash').textContent='₽ '+cash.toLocaleString('ru-RU');
+}
+function draw(){
+ const camX=Math.max(0,Math.min(world.w-W,car.x-W/2)),camY=Math.max(0,Math.min(world.h-H,car.y-H/2));
+ ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-camX,-camY);
+ ctx.fillStyle='#527c50';ctx.fillRect(0,0,world.w,world.h);
+ // city blocks and streets
+ for(let x=0;x<world.w;x+=block){ctx.fillStyle='#343a3d';ctx.fillRect(x,0,roadW,world.h);ctx.fillRect(x+block-roadW,0,roadW,world.h);}
+ for(let y=0;y<world.h;y+=block){ctx.fillStyle='#343a3d';ctx.fillRect(0,y,world.w,roadW);ctx.fillRect(0,y+block-roadW,world.w,roadW);}
+ ctx.strokeStyle='#c9b77a';ctx.lineWidth=3;ctx.setLineDash([24,24]);
+ for(let x=roadW/2;x<world.w;x+=block){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}
+ for(let y=roadW/2;y<world.h;y+=block){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
+ ctx.setLineDash([]);
+ // sidewalks and buildings
+ for(const b of buildings){ctx.fillStyle='#667064';ctx.fillRect(b.x-9,b.y-9,b.w+18,b.h+18);ctx.fillStyle=b.c;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#ffffff20';ctx.fillRect(b.x+8,b.y+8,b.w-16,7);ctx.fillStyle='#303b3b';for(let wx=b.x+20;wx<b.x+b.w-10;wx+=35)for(let wy=b.y+25;wy<b.y+b.h-10;wy+=38)ctx.fillRect(wx,wy,13,10);}
+ // target marker
+ const pulse=1+Math.sin(performance.now()/180)*.12;
+ ctx.strokeStyle='#ffd34f';ctx.lineWidth=6;ctx.beginPath();ctx.arc(goal.x,goal.y,30*pulse,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffd34f55';ctx.beginPath();ctx.arc(goal.x,goal.y,21,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.fillText('★',goal.x,goal.y+7);
+ // car shadow and body
+ ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.a);
+ ctx.fillStyle='#0008';ctx.fillRect(-23,-13,52,32);
+ ctx.fillStyle='#171b20';ctx.fillRect(-20,-17,12,7);ctx.fillRect(12,-17,12,7);ctx.fillRect(-20,11,12,7);ctx.fillRect(12,11,12,7);
+ ctx.fillStyle='#d74c36';ctx.fillRect(-25,-13,50,26);ctx.fillStyle='#ef7053';ctx.fillRect(-8,-11,20,22);ctx.fillStyle='#9bd3dc';ctx.fillRect(-5,-9,14,18);ctx.fillStyle='#fff5ce';ctx.fillRect(20,-9,5,6);ctx.fillRect(20,4,5,6);
+ ctx.restore();
+ // minimap
+ ctx.restore();
+ const mw=112,mh=84,mx=W-mw-12,my=H-mh-112;
+ ctx.fillStyle='#101820dd';ctx.fillRect(mx-4,my-4,mw+8,mh+8);ctx.fillStyle='#527c50';ctx.fillRect(mx,my,mw,mh);
+ ctx.fillStyle='#343a3d';for(let x=0;x<world.w;x+=block){ctx.fillRect(mx+x/world.w*mw,my,roadW/world.w*mw,mh);ctx.fillRect(mx+(x+block-roadW)/world.w*mw,my,roadW/world.w*mw,mh);}for(let y=0;y<world.h;y+=block){ctx.fillRect(mx,my+y/world.h*mh,mw,roadW/world.h*mh);ctx.fillRect(mx,my+(y+block-roadW)/world.h*mh,mw,roadW/world.h*mh);}
+ ctx.fillStyle='#ffd34f';ctx.beginPath();ctx.arc(mx+goal.x/world.w*mw,my+goal.y/world.h*mh,3,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(mx+car.x/world.w*mw,my+car.y/world.h*mh,3.5,0,7);ctx.fill();
+}
+let last=performance.now();function loop(now){const dt=Math.min((now-last)/1000,.035);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>

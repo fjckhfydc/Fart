@@ -96,7 +96,7 @@ function draw(){
  ctx.strokeStyle='#c9b77a';ctx.lineWidth=3;ctx.setLineDash([24,24]);for(let x=0;x<world.w;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}for(let y=0;y<world.h;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}ctx.setLineDash([]);
  for(const b of buildings){ctx.fillStyle='#667064';ctx.fillRect(b.x-9,b.y-9,b.w+18,b.h+18);ctx.fillStyle=b.c;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#ffffff25';ctx.fillRect(b.x+8,b.y+8,b.w-16,7);ctx.fillStyle='#303b3b';for(let wx=b.x+17;wx<b.x+b.w-8;wx+=32)for(let wy=b.y+25;wy<b.y+b.h-8;wy+=36)ctx.fillRect(wx,wy,12,10);}
  // Ненавязчивые серые круги-эффекты столкновения (не кровь)
- for(const e of effects){ctx.save();ctx.globalAlpha=Math.max(0,e.life/2.2)*.38;ctx.strokeStyle='#343b40';ctx.lineWidth=4;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.stroke();ctx.restore();}
+ for(const e of effects){ctx.save();ctx.globalAlpha=Math.max(0,e.life/2.2)*.55;ctx.fillStyle='#e53935';ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=Math.max(0,e.life/2.2)*.9;ctx.strokeStyle='#ff5b55';ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,e.r+2,0,Math.PI*2);ctx.stroke();ctx.restore();}
  // Ambient traffic and pedestrians
  for(const n of traffic){ctx.save();ctx.translate(n.x,n.y);if(n.vertical)ctx.rotate(Math.PI/2);
  ctx.fillStyle='#0008';ctx.fillRect(-23,-13,52,32);

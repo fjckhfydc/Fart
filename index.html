@@ -36,13 +36,25 @@ const carMats=[mat(0xb84332,.4),mat(0xd4b34c,.4),mat(0x426e91,.4),mat(0xd4d8d8,.
 for(let i=0;i<13;i++){let x=((i*17)%8-4)*22+(i%2?3:-3),z=((i*29)%8-4)*22+(i%3?2:-2);if(Math.abs(x)<10&&Math.abs(z)<10){z+=13;}const group=new THREE.Group();group.position.set(x,.55,z);group.rotation.y=(i%2?Math.PI/2:0);scene.add(group);const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.75,4),carMats[i%4]);body.castShadow=true;group.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.75,1.9),glass);cabin.position.y=.65;cabin.position.z=-.15;group.add(cabin);for(let xx of [-.95,.95])for(let zz of [-1.25,1.25]){let wh=new THREE.Mesh(new THREE.BoxGeometry(.22,.48,.65),mat(0x151719));wh.position.set(xx,-.28,zz);group.add(wh);}}
 const npcMat=[mat(0x4f9cbd),mat(0xd2a54f),mat(0x68a17b),mat(0xa66f69)];
 const targets=[];
+function addNpcJoints(group, material){
+ const jointGeo=new THREE.SphereGeometry(.075,10,8);
+ const points=[
+  [-.21,1.34,0],[.21,1.34,0],[-.25,1.02,0],[.25,1.02,0],
+  [-.28,.73,0],[.28,.73,0],[-.12,.82,0],[.12,.82,0],
+  [-.13,.46,0],[.13,.46,0],[-.13,.12,0],[.13,.12,0]
+ ];
+ const joints=new THREE.Group();
+ for(const p of points){const j=new THREE.Mesh(jointGeo,material);j.position.set(...p);j.castShadow=true;joints.add(j);}
+ group.add(joints);
+ return joints;
+}
 function fallbackNpcs(){
  for(let i=0;i<16;i++){
-  let x=((i%4)-1.5)*2.2,z=-8-Math.floor(i/4)*2.2;
+  let x=((i*13)%8-4)*22+(i%2?5:-5),z=((i*19)%8-4)*22+(i%3?5:-5);\n  if(Math.abs(x)<11&&Math.abs(z)<11)z+=15;
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.7,4,7),npcMat[i%4]);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat(0xe7b995));head.position.y=1.65;g.add(head);
-  targets.push({group:g,phase:i,baseX:x,baseZ:z});
+  addNpcJoints(g,npcMat[i%4]);\n  addNpcJoints(g,npcMat[i%4]);\n   targets.push({group:g,phase:i,baseX:x,baseZ:z});
  }
 }
 async function loadNpcs(){

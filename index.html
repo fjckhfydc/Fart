@@ -9,11 +9,13 @@
 .pad{position:fixed;bottom:calc(17px + env(safe-area-inset-bottom));display:grid;gap:7px;pointer-events:auto}.pad button,#fire{border:2px solid #ffffff80;background:#15212ddd;color:#fff;border-radius:17px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 4px 0 #0006}.pad button{width:57px;height:57px;font-size:22px}.pad button:active,#fire:active{background:#b97829;transform:translateY(2px)}#move{left:14px;grid-template-columns:repeat(3,57px);grid-template-rows:repeat(2,57px)}#move [data-k=forward]{grid-column:2;grid-row:1}#move [data-k=left]{grid-column:1;grid-row:2}#move [data-k=back]{grid-column:2;grid-row:2}#move [data-k=right]{grid-column:3;grid-row:2}
 #fire{position:fixed;right:18px;bottom:calc(27px + env(safe-area-inset-bottom));width:84px;height:72px;background:#17191c;font-size:13px}#fire span{display:block;color:#ff9a31;font-size:22px}
 @media(min-width:800px){.pad button{width:64px;height:64px}#move{grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px)}#fire{right:30px;bottom:30px}}
+
+#interact{display:none;position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translateX(-50%);border:2px solid #ffffff90;border-radius:14px;background:#18232bea;color:white;padding:12px 18px;font-weight:900;font-size:14px;z-index:5;touch-action: manipulation}#mission{display:none;position:fixed;left:50%;top:calc(94px + env(safe-area-inset-top));transform:translateX(-50%);background:#14212be8;border:1px solid #e4b64d;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:800;text-align:center;max-width:85vw;z-index:4}
 </style></head><body>
 <div id="hud"><div id="brand">ГОРОД <span style="color:#f4c34e">/ 3D</span></div><div id="help">WASD — ходьба · мышь / свайп — обзор<br>Нажми на экран, чтобы осмотреться</div><div id="info"><div id="state">ПЕШКОМ</div><div id="score">МЕТКИ: 0</div></div></div>
 <div id="cross"></div>
 <div class="pad" id="move"><button data-k="forward">▲</button><button data-k="left">◀</button><button data-k="back">▼</button><button data-k="right">▶</button></div>
-<button id="fire"><span>●</span> ОГОНЬ</button>
+<button id="fire"><span>●</span> ОГОНЬ</button><button id="interact">E — ПОГОВОРИТЬ</button><div id="mission"></div>
 <script type="module">
 let THREE; try { THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); } catch (e) { THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js'); }
 (()=>{
@@ -210,8 +212,52 @@ async function loadMagnum(){
  }catch(error){console.warn('Magnum357 model:',error);}
 }
 loadMagnum();
+
+// Quest giver: a seated man in a hat leaning against the front wall of a house.
+const questGiver=new THREE.Group();
+questGiver.position.set(19.8,0,25.0);
+scene.add(questGiver);
+const qCloth=mat(0x344b62),qPants=mat(0x34383d),qSkin=mat(0xc99570),qHat=mat(0x252525),qShoe=mat(0x17191c);
+function qPart(geo,m,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;questGiver.add(o);return o;}
+function qLimb(a,b,r,m){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),mid=av.clone().add(bv).multiplyScalar(.5),dir=bv.clone().sub(av);const o=qPart(new THREE.CapsuleGeometry(r,Math.max(.05,dir.length()-r*2),4,8),m,mid.x,mid.y,mid.z);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return o;}
+// Low seat, back close to the wall; legs bend forward into a seated pose.
+qPart(new THREE.BoxGeometry(.72,.16,.48),qPants,0,.48,-.05);
+qPart(new THREE.CapsuleGeometry(.27,.48,5,9),qCloth,0,1.05,.12,.16,0,0);
+qPart(new THREE.SphereGeometry(.205,14,12),qSkin,0,1.58,.02);
+qLimb([-.15,.78,.05],[-.22,.48,-.48],.105,qPants);
+qLimb([.15,.78,.05],[.22,.48,-.48],.105,qPants);
+qLimb([-.22,.48,-.48],[-.22,.18,-.55],.085,qPants);
+qLimb([.22,.48,-.48],[.22,.18,-.55],.085,qPants);
+qPart(new THREE.BoxGeometry(.22,.12,.34),qShoe,-.22,.1,-.65);
+qPart(new THREE.BoxGeometry(.22,.12,.34),qShoe,.22,.1,-.65);
+qLimb([-.25,1.35,.1],[-.2,.94,-.23],.075,qCloth);
+qLimb([.25,1.35,.1],[.2,.94,-.23],.075,qCloth);
+qPart(new THREE.CylinderGeometry(.29,.29,.055,18),qHat,0,1.79,.02);
+qPart(new THREE.CylinderGeometry(.19,.22,.25,14),qHat,0,1.93,.02);
+qPart(new THREE.SphereGeometry(.035,8,6),mat(0xc5a15c),0,2.065,.02);
+// Place a mission car on the street near the quest giver.
+const missionCar=parkedCars[0];
+missionCar.position.set(11,.05,29);
+missionCar.rotation.y=0;
+const marker=new THREE.Group();scene.add(marker);
+const markerRing=new THREE.Mesh(new THREE.TorusGeometry(1.05,.09,8,24),new THREE.MeshBasicMaterial({color:0xffc52f}));
+markerRing.rotation.x=Math.PI/2;marker.add(markerRing);
+const markerBeam=new THREE.Mesh(new THREE.CylinderGeometry(.08,.34,2.8,10,1,true),new THREE.MeshBasicMaterial({color:0xffc52f,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+markerBeam.position.y=1.5;marker.add(markerBeam);marker.visible=false;
+let missionState=0;
+const interactButton=document.getElementById('interact'),missionBox=document.getElementById('mission');
+function interactMission(){
+ const px=camera.position.x,pz=camera.position.z;
+ if(missionState===0&&Math.hypot(px-questGiver.position.x,pz-questGiver.position.z)<3.4){
+  missionState=1;marker.visible=true;missionBox.style.display='block';missionBox.textContent='ЗАДАНИЕ: Угони машину с жёлтой меткой';interactButton.style.display='none';
+ }else if(missionState===1&&Math.hypot(px-missionCar.position.x,pz-missionCar.position.z)<3.2){
+  missionState=2;marker.visible=false;missionBox.textContent='ЗАДАНИЕ ВЫПОЛНЕНО! Машина угнана.';interactButton.style.display='none';
+ }
+}
+interactButton.addEventListener('pointerdown',e=>{e.preventDefault();interactMission();});
+
 const keys={};document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;const on=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture?.(e.pointerId)},off=e=>{e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));});
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'){e.preventDefault();fire()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')interactMission();if(e.code==='Space'){e.preventDefault();fire()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let lookPointer=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){renderer.domElement.requestPointerLock?.()}else{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null});addEventListener('pointermove',e=>{if(document.pointerLockElement===renderer.domElement){player.yaw-=e.movementX*.0025;player.pitch-=e.movementY*.002;player.pitch=Math.max(-1.1,Math.min(1.1,player.pitch));}else if(e.pointerId===lookPointer){let dx=e.clientX-lastX,dy=e.clientY-lastY;player.yaw-=dx*.006;player.pitch-=dy*.004;player.pitch=Math.max(-1.05,Math.min(1.05,player.pitch));lastX=e.clientX;lastY=e.clientY;}});
 const projectiles=[];let cooldown=0,score=0;const projectileGeo=new THREE.SphereGeometry(.055,10,8),projectileMat=new THREE.MeshBasicMaterial({color:0xff982e});const ray=new THREE.Raycaster();
 function makeRagdoll(t){
@@ -231,6 +277,12 @@ function blocked(x,z){for(const o of scene.children){if(o.userData.building){}}/
  for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(Math.abs(bx)<1&&Math.abs(bz)<1)continue;let cx=bx*22,cz=bz*22;if(Math.abs(cx)<9||Math.abs(cz)<9)continue;if(Math.abs(x-cx)<4.8&&Math.abs(z-cz)<4.8)return true;}return false;}
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);cooldown=Math.max(0,cooldown-dt);let forward=(keys.w||keys.arrowup||keys.forward?1:0)-(keys.s||keys.arrowdown||keys.back?1:0),side=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);let speed=7.2;let dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed*dt;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
  for(const car of traffic){car.group.position.z+=car.speed*dt;if(car.group.position.z>105)car.group.position.z=-105;if(car.group.position.z<-105)car.group.position.z=105;}
+ const nearQuest=missionState===0&&Math.hypot(camera.position.x-questGiver.position.x,camera.position.z-questGiver.position.z)<3.4;
+ const nearCar=missionState===1&&Math.hypot(camera.position.x-missionCar.position.x,camera.position.z-missionCar.position.z)<3.2;
+ interactButton.style.display=(nearQuest||nearCar)?'block':'none';
+ interactButton.textContent=nearQuest?'E — ВЗЯТЬ ЗАДАНИЕ':'E — УГНАТЬ МАШИНУ';
+ if(missionState===1){marker.position.set(missionCar.position.x,2.25+Math.sin(clock.elapsedTime*3)*.18,missionCar.position.z);marker.rotation.y=clock.elapsedTime*.7;}
+
  for(const t of targets){
  const b=t.bones;
  if(!b||!b.hipL||!b.hipR||!b.shoulderL||!b.shoulderR||!b.kneeL||!b.kneeR||!b.elbowL||!b.elbowR||!b.neck){t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.02;continue;}

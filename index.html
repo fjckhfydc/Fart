@@ -82,7 +82,27 @@ async function loadNpcs(){
  }catch(error){console.warn('NPC model fallback:',error);fallbackNpcs();}
 }
 loadNpcs();
-const player={yaw:0,pitch:0};camera.position.set(0,1.7,7);scene.add(camera);const gun=new THREE.Group();camera.add(gun);gun.position.set(.42,-.34,-.62);const black=mat(0x101216,.35),dark=mat(0x25292d,.4);let grip=new THREE.Mesh(new THREE.BoxGeometry(.16,.3,.2),black);grip.position.set(0,-.11,.04);gun.add(grip);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.48),dark);receiver.position.set(0,.02,-.12);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.48,12),black);barrel.rotation.x=Math.PI/2;barrel.position.set(0,.035,-.48);gun.add(barrel);let muzzle=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.025,12),mat(0x08090a));muzzle.rotation.x=Math.PI/2;muzzle.position.set(0,.035,-.72);gun.add(muzzle);
+const player={yaw:0,pitch:0};camera.position.set(0,1.7,7);scene.add(camera);
+const gun=new THREE.Group();camera.add(gun);gun.position.set(.42,-.34,-.62);gun.rotation.y=Math.PI;
+async function loadMagnum(){
+ try{
+  const response=await fetch('./magnum357.bin.gz');if(!response.ok)throw new Error('Magnum357 download failed');
+  const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const view=new DataView(raw),vertexCount=view.getUint32(0,true),indexCount=view.getUint32(4,true);
+  const min=[view.getFloat32(8,true),view.getFloat32(12,true),view.getFloat32(16,true)],max=[view.getFloat32(20,true),view.getFloat32(24,true),view.getFloat32(28,true)];
+  const positions=new Float32Array(vertexCount*3);let offset=32;const scale=.045;
+  for(let i=0;i<vertexCount;i++){
+   const x=min[0]+view.getUint16(offset,true)/65535*(max[0]-min[0]);offset+=2;
+   const y=min[1]+view.getUint16(offset,true)/65535*(max[1]-min[1]);offset+=2;
+   const z=min[2]+view.getUint16(offset,true)/65535*(max[2]-min[2]);offset+=2;
+   positions[i*3]=(x-(min[0]+max[0])/2)*scale;positions[i*3+1]=y*scale-.48;positions[i*3+2]=(z-(min[2]+max[2])/2)*scale;
+  }
+  const indices=new Uint16Array(indexCount);for(let i=0;i<indexCount;i++){indices[i]=view.getUint16(offset,true);offset+=2;}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setIndex(new THREE.BufferAttribute(indices,1));geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  const metal=new THREE.MeshStandardMaterial({color:0x34383d,metalness:.72,roughness:.34});const model=new THREE.Mesh(geometry,metal);model.castShadow=true;model.receiveShadow=true;gun.add(model);
+ }catch(error){console.warn('Magnum357 model:',error);}
+}
+loadMagnum();
 const keys={};document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;const on=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture?.(e.pointerId)},off=e=>{e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));});
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'){e.preventDefault();fire()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let lookPointer=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){renderer.domElement.requestPointerLock?.()}else{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null});addEventListener('pointermove',e=>{if(document.pointerLockElement===renderer.domElement){player.yaw-=e.movementX*.0025;player.pitch-=e.movementY*.002;player.pitch=Math.max(-1.1,Math.min(1.1,player.pitch));}else if(e.pointerId===lookPointer){let dx=e.clientX-lastX,dy=e.clientY-lastY;player.yaw-=dx*.006;player.pitch-=dy*.004;player.pitch=Math.max(-1.05,Math.min(1.05,player.pitch));lastX=e.clientX;lastY=e.clientY;}});

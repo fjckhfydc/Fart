@@ -36,17 +36,43 @@ const carMats=[mat(0xb84332,.4),mat(0xd4b34c,.4),mat(0x426e91,.4),mat(0xd4d8d8,.
 for(let i=0;i<13;i++){let x=((i*17)%8-4)*22+(i%2?3:-3),z=((i*29)%8-4)*22+(i%3?2:-2);if(Math.abs(x)<10&&Math.abs(z)<10){z+=13;}const group=new THREE.Group();group.position.set(x,.55,z);group.rotation.y=(i%2?Math.PI/2:0);scene.add(group);const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.75,4),carMats[i%4]);body.castShadow=true;group.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.75,1.9),glass);cabin.position.y=.65;cabin.position.z=-.15;group.add(cabin);for(let xx of [-.95,.95])for(let zz of [-1.25,1.25]){let wh=new THREE.Mesh(new THREE.BoxGeometry(.22,.48,.65),mat(0x151719));wh.position.set(xx,-.28,zz);group.add(wh);}}
 const npcMat=[mat(0x4f9cbd),mat(0xd2a54f),mat(0x68a17b),mat(0xa66f69)];
 const targets=[];
-function addNpcJoints(group, material){
- const jointGeo=new THREE.SphereGeometry(.075,10,8);
- const points=[
-  [-.21,1.34,0],[.21,1.34,0],[-.25,1.02,0],[.25,1.02,0],
-  [-.28,.73,0],[.28,.73,0],[-.12,.82,0],[.12,.82,0],
-  [-.13,.46,0],[.13,.46,0],[-.13,.12,0],[.13,.12,0]
- ];
- const joints=new THREE.Group();
- for(const p of points){const j=new THREE.Mesh(jointGeo,material);j.position.set(...p);j.castShadow=true;joints.add(j);}
- group.add(joints);
- return joints;
+function buildNpcRig(geometry, material){
+ const root=new THREE.Bone();root.name='root';
+ function bone(name,parent,x,y,z){const b=new THREE.Bone();b.name=name;b.position.set(x,y,z);parent.add(b);return b;}
+ const pelvis=bone('pelvis',root,0,.82,0);
+ const spine=bone('spine',pelvis,0,.38,0);
+ const chest=bone('chest',spine,0,.22,0);
+ const neck=bone('neck',chest,0,.16,0);
+ const head=bone('head',neck,0,.12,0);
+ const bones={root,pelvis,spine,chest,neck,head};
+ for(const side of [-1,1]){
+  const s=side<0?'L':'R';
+  const shoulder=bone('shoulder'+s,chest,side*.19,.05,0);
+  const elbow=bone('elbow'+s,shoulder,side*.22,-.22,0);
+  const wrist=bone('wrist'+s,elbow,side*.17,-.22,0);
+  const hip=bone('hip'+s,pelvis,side*.13,-.04,0);
+  const knee=bone('knee'+s,hip,0,-.38,0);
+  const ankle=bone('ankle'+s,knee,0,-.35,0);
+  Object.assign(bones,{['shoulder'+s]:shoulder,['elbow'+s]:elbow,['wrist'+s]:wrist,['hip'+s]:hip,['knee'+s]:knee,['ankle'+s]:ankle});
+ }
+ root.updateMatrixWorld(true);
+ const boneList=[];root.traverse(o=>{if(o.isBone)boneList.push(o)});
+ const bonePos=boneList.map(b=>new THREE.Vector3().setFromMatrixPosition(b.matrixWorld));
+ const pos=geometry.attributes.position,count=pos.count;
+ const skinIndex=new Uint16Array(count*4),skinWeight=new Float32Array(count*4);
+ for(let i=0;i<count;i++){
+  const v=new THREE.Vector3().fromBufferAttribute(pos,i);
+  const nearest=bonePos.map((p,j)=>({j,d:Math.max(.025,v.distanceTo(p))})).sort((a,b)=>a.d-b.d).slice(0,2);
+  const w0=1/nearest[0].d,w1=1/nearest[1].d,sum=w0+w1;
+  skinIndex[i*4]=nearest[0].j;skinIndex[i*4+1]=nearest[1].j;
+  skinWeight[i*4]=w0/sum;skinWeight[i*4+1]=w1/sum;
+ }
+ const geo=geometry.clone();
+ geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndex,4));
+ geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeight,4));
+ const mesh=new THREE.SkinnedMesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;
+ const skeleton=new THREE.Skeleton(boneList);mesh.add(root);mesh.bind(skeleton);
+ return {mesh,bones,root};
 }
 function fallbackNpcs(){
  for(let i=0;i<16;i++){
@@ -55,7 +81,7 @@ function fallbackNpcs(){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.7,4,7),npcMat[i%4]);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat(0xe7b995));head.position.y=1.65;g.add(head);
-  addNpcJoints(g,npcMat[i%4]);
+  
    targets.push({group:g,phase:i,baseX:x,baseZ:z});
  }
 }
@@ -122,25 +148,32 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space
 let lookPointer=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){renderer.domElement.requestPointerLock?.()}else{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null});addEventListener('pointermove',e=>{if(document.pointerLockElement===renderer.domElement){player.yaw-=e.movementX*.0025;player.pitch-=e.movementY*.002;player.pitch=Math.max(-1.1,Math.min(1.1,player.pitch));}else if(e.pointerId===lookPointer){let dx=e.clientX-lastX,dy=e.clientY-lastY;player.yaw-=dx*.006;player.pitch-=dy*.004;player.pitch=Math.max(-1.05,Math.min(1.05,player.pitch));lastX=e.clientX;lastY=e.clientY;}});
 const projectiles=[];let cooldown=0,score=0;const projectileGeo=new THREE.SphereGeometry(.055,10,8),projectileMat=new THREE.MeshBasicMaterial({color:0xff982e});const ray=new THREE.Raycaster();
 function makeRagdoll(t){
- // Keep the exact NPC mesh: move its existing model into a pivot, never replace it.
- const pivot=new THREE.Group();
- pivot.position.set(t.group.position.x,.85,t.group.position.z);
- scene.add(pivot);
- const parts=[...t.group.children];
- for(const part of parts){
-  t.group.remove(part);
-  part.position.y-=.85;
-  pivot.add(part);
- }
- t.group.visible=false;
- return {root:pivot,vy:1.35,spinX:(Math.random()-.5)*3.4,spinZ:(Math.random()-.5)*3.4,age:0};
+ return {age:0,fall:0,spinX:(Math.random()-.5)*1.8,spinZ:(Math.random()-.5)*1.8};
 }
 function fire(){if(cooldown>0)return;cooldown=.2;const dir=new THREE.Vector3();camera.getWorldDirection(dir);const start=new THREE.Vector3();gun.getWorldPosition(start);start.addScaledVector(dir,.25);const orb=new THREE.Mesh(projectileGeo,projectileMat);orb.position.copy(start);scene.add(orb);projectiles.push({mesh:orb,dir:dir.clone(),life:1.4});const flash=new THREE.PointLight(0xff8c25,2,2);flash.position.copy(start);scene.add(flash);setTimeout(()=>scene.remove(flash),55);}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
 function blocked(x,z){for(const o of scene.children){if(o.userData.building){}}// city building collision approximate grid
  for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(Math.abs(bx)<1&&Math.abs(bz)<1)continue;let cx=bx*22,cz=bz*22;if(Math.abs(cx)<9||Math.abs(cz)<9)continue;if(Math.abs(x-cx)<4.8&&Math.abs(z-cz)<4.8)return true;}return false;}
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);cooldown=Math.max(0,cooldown-dt);let forward=(keys.w||keys.arrowup||keys.forward?1:0)-(keys.s||keys.arrowdown||keys.back?1:0),side=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);let speed=7.2;let dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed*dt;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
- for(const t of targets){if(!t.ragdoll){t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.035;}else{const r=t.ragdoll;r.age+=dt;r.vy-=9.8*dt;r.root.position.y+=r.vy*dt;r.root.rotation.x+=r.spinX*dt;r.root.rotation.z+=r.spinZ*dt;r.spinX*=Math.pow(.982,dt*60);r.spinZ*=Math.pow(.982,dt*60);if(r.root.position.y<.22){r.root.position.y=.22;r.vy=Math.max(0,-r.vy*.12);r.spinX*=.68;r.spinZ*=.68;}}}
+ for(const t of targets){
+ const b=t.bones;
+ if(!t.ragdoll){
+  t.group.position.y=Math.sin(clock.elapsedTime*2+t.phase)*.02;
+  const walk=Math.sin(clock.elapsedTime*3+t.phase)*.32;
+  b.hipL.rotation.x=walk;b.hipR.rotation.x=-walk;
+  b.shoulderL.rotation.x=-walk*.7;b.shoulderR.rotation.x=walk*.7;
+  b.kneeL.rotation.x=Math.max(0,-walk)*.55;b.kneeR.rotation.x=Math.max(0,walk)*.55;
+ }else{
+  const r=t.ragdoll;r.age+=dt;r.fall=Math.min(1,r.fall+dt*2.8);
+  t.group.rotation.x+=(1.25-t.group.rotation.x)*Math.min(1,dt*5);
+  t.group.rotation.z+=(r.spinZ-t.group.rotation.z)*Math.min(1,dt*3);
+  b.shoulderL.rotation.z=-.8;b.shoulderR.rotation.z=.8;
+  b.elbowL.rotation.x=-.7;b.elbowR.rotation.x=-.7;
+  b.hipL.rotation.x=-.45;b.hipR.rotation.x=.35;
+  b.kneeL.rotation.x=1.0;b.kneeR.rotation.x=.8;
+  b.neck.rotation.x=.2;
+ }
+}
  for(let i=projectiles.length-1;i>=0;i--){let q=projectiles[i];let step=19*dt;q.mesh.position.addScaledVector(q.dir,step);q.life-=dt;let remove=q.life<=0||q.mesh.position.y<.05;for(const t of targets){if(t.group.visible&&q.mesh.position.distanceTo(t.group.position.clone().add(new THREE.Vector3(0,1.1,0)))<.68){t.ragdoll=makeRagdoll(t);score++;document.getElementById('score').textContent='ПОПАДАНИЯ: '+score;remove=true;break;}}if(remove){scene.remove(q.mesh);projectiles.splice(i,1);}}
  renderer.render(scene,camera);}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

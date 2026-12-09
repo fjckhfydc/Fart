@@ -33,7 +33,7 @@ for(let i=-4;i<=4;i++){let pos=i*22;let roadA=new THREE.Mesh(new THREE.PlaneGeom
  for(let t=-90;t<=90;t+=10){cube(pos,0.012,t, .12,.02,3,lineMat);cube(t,.014,pos,3,.02,.12,lineMat);}
 }
 const buildingMats=[mat(0xb6a58e),mat(0x8798a3),mat(0x9c9a88),mat(0x777f83),mat(0xc1b7a0)];
-for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(Math.abs(bx)<1&&Math.abs(bz)<1)continue;let x=bx*22,z=bz*22;if(Math.abs(x)<9||Math.abs(z)<9)continue;let w=7+((bx*bz+33)%3+3)%3*1.1,d=7+((bx+bz+22)%3+3)%3,h=7+((Math.abs(bx*3+bz*5)+7)%5)*2.5;cube(x,h/2,z,w,h,d,buildingMats[Math.abs(bx*7+bz*3)%buildingMats.length]);for(let yy=2;yy<h-1;yy+=2.7)for(let xx=-w/2+1;xx<w/2-0.5;xx+=2){let win=cube(x+xx,yy,z+d/2+.015,.9,1.05,.05,glass);win.castShadow=false;}}
+for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(bx===0&&bz===0)continue;const x=bx*22+11,z=bz*22+11;const w=7+((bx*bz+33)%3+3)%3*1.1,d=7+((bx+bz+22)%3+3)%3,h=7+((Math.abs(bx*3+bz*5)+7)%5)*2.5;cube(x,h/2,z,w,h,d,buildingMats[Math.abs(bx*7+bz*3)%buildingMats.length]);for(let yy=2;yy<h-1;yy+=2.7)for(let xx=-w/2+1;xx<w/2-0.5;xx+=2){let win=cube(x+xx,yy,z+d/2+.015,.9,1.05,.05,glass);win.castShadow=false;}}
 const carMats=[mat(0xb84332,.38),mat(0xd4b34c,.38),mat(0x426e91,.38),mat(0xd4d8d8,.38),mat(0x263b31,.4)];
 const rubber=mat(0x17191b,.95),chrome=new THREE.MeshStandardMaterial({color:0xb9c2c7,metalness:.8,roughness:.25}),lamp= new THREE.MeshStandardMaterial({color:0xffedbd,emissive:0xffc66b,emissiveIntensity:1.2}),redLamp=new THREE.MeshStandardMaterial({color:0xb51f18,emissive:0x6d0905,emissiveIntensity:.6});
 function makeCar(colorIndex=0){
@@ -75,11 +75,10 @@ for(let i=0;i<6;i++){const car=makeCar(i+1);const lane=[-22,0,22][i%3];car.posit
 const treeTrunk=mat(0x66503a),leafMats=[mat(0x356b43),mat(0x477c49),mat(0x648b4e)];
 const poleMat=mat(0x343b40),glowMat=new THREE.MeshStandardMaterial({color:0xffe4a1,emissive:0xffc66b,emissiveIntensity:1.7});
 for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){
- if(Math.abs(bx)<1&&Math.abs(bz)<1)continue;
- const cx=bx*22,cz=bz*22;
- if(Math.abs(cx)<9||Math.abs(cz)<9)continue;
+ if(bx===0&&bz===0)continue;
+ const cx=bx*22+11,cz=bz*22+11;
  for(const side of [-1,1]){
-  const tx=cx+side*6.4,tz=cz+((bx+bz+5)%2)*2;
+  const tx=cx+side*5.4,tz=cz+((bx+bz)%2?5.3:-5.3);
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,1.8,7),treeTrunk);trunk.position.set(tx,.9,tz);trunk.castShadow=true;scene.add(trunk);
   const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,9,7),leafMats[Math.abs(bx+bz)%3]);crown.position.set(tx,2.35,tz);crown.scale.set(1,1.15,1);crown.castShadow=true;scene.add(crown);
  }
@@ -215,7 +214,7 @@ loadMagnum();
 
 // Quest giver: a seated man in a hat leaning against the front wall of a house.
 const questGiver=new THREE.Group();
-questGiver.position.set(19.8,0,25.0);
+questGiver.position.set(33,0,38.4);
 scene.add(questGiver);
 const qCloth=mat(0x344b62),qPants=mat(0x34383d),qSkin=mat(0xc99570),qHat=mat(0x252525),qShoe=mat(0x17191c);
 function qPart(geo,m,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;questGiver.add(o);return o;}
@@ -237,7 +236,7 @@ qPart(new THREE.CylinderGeometry(.19,.22,.25,14),qHat,0,1.93,.02);
 qPart(new THREE.SphereGeometry(.035,8,6),mat(0xc5a15c),0,2.065,.02);
 // Place a mission car on the street near the quest giver.
 const missionCar=parkedCars[0];
-missionCar.position.set(11,.05,29);
+missionCar.position.set(22,.05,33);
 missionCar.rotation.y=0;
 const marker=new THREE.Group();scene.add(marker);
 const markerRing=new THREE.Mesh(new THREE.TorusGeometry(1.05,.09,8,24),new THREE.MeshBasicMaterial({color:0xffc52f}));
@@ -274,7 +273,7 @@ function makeRagdoll(t){
 function fire(){if(cooldown>0)return;cooldown=.2;const dir=new THREE.Vector3();camera.getWorldDirection(dir);const start=new THREE.Vector3();gun.getWorldPosition(start);start.addScaledVector(dir,.25);const orb=new THREE.Mesh(projectileGeo,projectileMat);orb.position.copy(start);scene.add(orb);projectiles.push({mesh:orb,dir:dir.clone(),life:1.4});const flash=new THREE.PointLight(0xff8c25,2,2);flash.position.copy(start);scene.add(flash);setTimeout(()=>scene.remove(flash),55);}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
 function blocked(x,z){for(const o of scene.children){if(o.userData.building){}}// city building collision approximate grid
- for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(Math.abs(bx)<1&&Math.abs(bz)<1)continue;let cx=bx*22,cz=bz*22;if(Math.abs(cx)<9||Math.abs(cz)<9)continue;if(Math.abs(x-cx)<4.8&&Math.abs(z-cz)<4.8)return true;}return false;}
+ for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(bx===0&&bz===0)continue;let cx=bx*22+11,cz=bz*22+11;if(Math.abs(x-cx)<4.9&&Math.abs(z-cz)<4.9)return true;}return false;}
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);cooldown=Math.max(0,cooldown-dt);let forward=(keys.w||keys.arrowup||keys.forward?1:0)-(keys.s||keys.arrowdown||keys.back?1:0),side=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);let speed=7.2;let dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed*dt;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
  for(const car of traffic){car.group.position.z+=car.speed*dt;if(car.group.position.z>105)car.group.position.z=-105;if(car.group.position.z<-105)car.group.position.z=105;}
  const nearQuest=missionState===0&&Math.hypot(camera.position.x-questGiver.position.x,camera.position.z-questGiver.position.z)<3.4;

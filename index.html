@@ -212,31 +212,51 @@ async function loadMagnum(){
 }
 loadMagnum();
 
-// Quest giver: a seated man in a hat leaning against the front wall of a house.
+// Quest giver uses the same original mannequin asset and skeletal rig as the street NPCs.
 const questGiver=new THREE.Group();
-questGiver.position.set(33,0,38.4);
+questGiver.position.set(33,0,60.5);
+questGiver.rotation.y=0; // faces the street; the wall is behind him
 scene.add(questGiver);
-const qCloth=mat(0x344b62),qPants=mat(0x34383d),qSkin=mat(0xc99570),qHat=mat(0x252525),qShoe=mat(0x17191c);
-function qPart(geo,m,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;questGiver.add(o);return o;}
-function qLimb(a,b,r,m){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),mid=av.clone().add(bv).multiplyScalar(.5),dir=bv.clone().sub(av);const o=qPart(new THREE.CapsuleGeometry(r,Math.max(.05,dir.length()-r*2),4,8),m,mid.x,mid.y,mid.z);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return o;}
-// Low seat, back close to the wall; legs bend forward into a seated pose.
-qPart(new THREE.BoxGeometry(.72,.16,.48),qPants,0,.48,-.05);
-qPart(new THREE.CapsuleGeometry(.27,.48,5,9),qCloth,0,1.05,.12,.16,0,0);
-qPart(new THREE.SphereGeometry(.205,14,12),qSkin,0,1.58,.02);
-qLimb([-.15,.78,.05],[-.22,.48,-.48],.105,qPants);
-qLimb([.15,.78,.05],[.22,.48,-.48],.105,qPants);
-qLimb([-.22,.48,-.48],[-.22,.18,-.55],.085,qPants);
-qLimb([.22,.48,-.48],[.22,.18,-.55],.085,qPants);
-qPart(new THREE.BoxGeometry(.22,.12,.34),qShoe,-.22,.1,-.65);
-qPart(new THREE.BoxGeometry(.22,.12,.34),qShoe,.22,.1,-.65);
-qLimb([-.25,1.35,.1],[-.2,.94,-.23],.075,qCloth);
-qLimb([.25,1.35,.1],[.2,.94,-.23],.075,qCloth);
-qPart(new THREE.CylinderGeometry(.29,.29,.055,18),qHat,0,1.79,.02);
-qPart(new THREE.CylinderGeometry(.19,.22,.25,14),qHat,0,1.93,.02);
-qPart(new THREE.SphereGeometry(.035,8,6),mat(0xc5a15c),0,2.065,.02);
-// Place a mission car on the street near the quest giver.
+const qHat=mat(0x252525),qHatBand=mat(0xb58a3d);
+let questReady=false;
+async function loadQuestGiver(){
+ try{
+  const response=await fetch('./mannequin.bin.gz');
+  if(!response.ok)throw new Error('mannequin asset unavailable');
+  const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const view=new DataView(raw),vertexCount=view.getUint16(0,true),faceCount=view.getUint16(2,true);
+  const min=[view.getFloat32(4,true),view.getFloat32(8,true),view.getFloat32(12,true)];
+  const max=[view.getFloat32(16,true),view.getFloat32(20,true),view.getFloat32(24,true)];
+  const scale=1.7/(max[1]-min[1]),positions=new Float32Array(vertexCount*3);let offset=28;
+  for(let i=0;i<vertexCount;i++){
+   const x=min[0]+view.getUint16(offset,true)/65535*(max[0]-min[0]);offset+=2;
+   const y=min[1]+view.getUint16(offset,true)/65535*(max[1]-min[1]);offset+=2;
+   const z=min[2]+view.getUint16(offset,true)/65535*(max[2]-min[2]);offset+=2;
+   positions[i*3]=(x-(min[0]+max[0])/2)*scale;positions[i*3+1]=(y-min[1])*scale;positions[i*3+2]=(z-(min[2]+max[2])/2)*scale;
+  }
+  const indices=new Uint16Array(faceCount*3);
+  for(let i=0;i<indices.length;i++){indices[i]=view.getUint16(offset,true);offset+=2;}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setIndex(new THREE.BufferAttribute(indices,1));geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  const rig=buildNpcRig(geometry,npcMat[0]);questGiver.add(rig.mesh);
+  // Fold the legs forward into a seated pose and bend the arms naturally.
+  const b=rig.bones;
+  b.hipL.rotation.x=-1.22;b.hipR.rotation.x=-1.22;
+  b.kneeL.rotation.x=1.18;b.kneeR.rotation.x=1.18;
+  b.ankleL.rotation.x=.12;b.ankleR.rotation.x=.12;
+  b.spine.rotation.x=-.10;b.chest.rotation.x=-.08;
+  b.shoulderL.rotation.x=-.28;b.shoulderR.rotation.x=-.28;
+  b.elbowL.rotation.x=-.82;b.elbowR.rotation.x=-.82;
+  // Hat sits on the mannequin's actual head, not on a newly-built character.
+  const brim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.055,20),qHat);brim.position.set(0,1.76,0);brim.castShadow=true;questGiver.add(brim);
+  const crown=new THREE.Mesh(new THREE.CylinderGeometry(.19,.22,.25,16),qHat);crown.position.set(0,1.91,0);crown.castShadow=true;questGiver.add(crown);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(.222,.222,.035,16),qHatBand);band.position.set(0,1.84,0);questGiver.add(band);
+  questReady=true;
+ }catch(error){console.warn('Quest giver mannequin:',error);}
+}
+loadQuestGiver();
+// The target car is parked on the street outside the block.
 const missionCar=parkedCars[0];
-missionCar.position.set(22,.05,33);
+missionCar.position.set(22,.05,60);
 missionCar.rotation.y=0;
 const marker=new THREE.Group();scene.add(marker);
 const markerRing=new THREE.Mesh(new THREE.TorusGeometry(1.05,.09,8,24),new THREE.MeshBasicMaterial({color:0xffc52f}));
@@ -247,7 +267,7 @@ let missionState=0;
 const interactButton=document.getElementById('interact'),missionBox=document.getElementById('mission');
 function interactMission(){
  const px=camera.position.x,pz=camera.position.z;
- if(missionState===0&&Math.hypot(px-questGiver.position.x,pz-questGiver.position.z)<3.4){
+ if(missionState===0&&questReady&&Math.hypot(px-questGiver.position.x,pz-questGiver.position.z)<3.4){
   missionState=1;marker.visible=true;missionBox.style.display='block';missionBox.textContent='ЗАДАНИЕ: Угони машину с жёлтой меткой';interactButton.style.display='none';
  }else if(missionState===1&&Math.hypot(px-missionCar.position.x,pz-missionCar.position.z)<3.2){
   missionState=2;marker.visible=false;missionBox.textContent='ЗАДАНИЕ ВЫПОЛНЕНО! Машина угнана.';interactButton.style.display='none';
@@ -276,7 +296,7 @@ function blocked(x,z){for(const o of scene.children){if(o.userData.building){}}/
  for(let bx=-4;bx<=4;bx++)for(let bz=-4;bz<=4;bz++){if(bx===0&&bz===0)continue;let cx=bx*22+11,cz=bz*22+11;if(Math.abs(x-cx)<4.9&&Math.abs(z-cz)<4.9)return true;}return false;}
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);cooldown=Math.max(0,cooldown-dt);let forward=(keys.w||keys.arrowup||keys.forward?1:0)-(keys.s||keys.arrowdown||keys.back?1:0),side=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);let speed=7.2;let dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed*dt;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
  for(const car of traffic){car.group.position.z+=car.speed*dt;if(car.group.position.z>105)car.group.position.z=-105;if(car.group.position.z<-105)car.group.position.z=105;}
- const nearQuest=missionState===0&&Math.hypot(camera.position.x-questGiver.position.x,camera.position.z-questGiver.position.z)<3.4;
+ const nearQuest=missionState===0&&questReady&&Math.hypot(camera.position.x-questGiver.position.x,camera.position.z-questGiver.position.z)<3.4;
  const nearCar=missionState===1&&Math.hypot(camera.position.x-missionCar.position.x,camera.position.z-missionCar.position.z)<3.2;
  interactButton.style.display=(nearQuest||nearCar)?'block':'none';
  interactButton.textContent=nearQuest?'E — ВЗЯТЬ ЗАДАНИЕ':'E — УГНАТЬ МАШИНУ';
